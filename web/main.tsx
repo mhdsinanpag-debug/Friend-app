@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
 import { io } from 'socket.io-client'
 import { apiOrigin, backendMissing, createApi, indiaPhone, when, type Account, type Call, type Chat, type Friend, type Media, type Message } from './api.ts'
@@ -7,6 +7,8 @@ import { Celebrities, Events } from './special.tsx'
 import './styles.css'
 
 const browser = createApi()
+const firebaseEnabled = Boolean(import.meta.env.VITE_FIREBASE_API_KEY)
+
 const nav = [
   ['Chats', 'chat'], ['Friends', 'people'], ['Calls', 'phone'], ['Events', 'calendar'],
   ['Celebrity calls', 'star'], ['Settings', 'settings'],
@@ -20,11 +22,23 @@ function Auth({ signedIn }: { signedIn: (token: string) => void }) {
   const [requested, setRequested] = useState(false)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const captcha = useRef<HTMLDivElement>(null)
+  const confirmation = useRef<import('@firebase/auth').ConfirmationResult>(null)
+  async function requestCode() {
+    if (firebaseEnabled && captcha.current) {
+      const provider = await import('./phoneAuth.ts')
+      confirmation.current = await provider.sendCode(indiaPhone(phone), captcha.current)
+    } else await browser('/auth/request', 'POST', { phone: indiaPhone(phone) })
+  }
   async function submit(event: FormEvent) {
     event.preventDefault(); setBusy(true); setError('')
     try {
-      if (requested) signedIn((await browser<{ token: string }>('/auth/verify', 'POST', { phone: indiaPhone(phone), code })).token)
-      else { await browser('/auth/request', 'POST', { phone: indiaPhone(phone) }); setRequested(true) }
+      if (!requested) { await requestCode(); setRequested(true); return }
+      const pending = confirmation.current
+      const session = pending
+        ? await (await import('./phoneAuth.ts')).verifyCode(pending, code, browser)
+        : await browser<{ token: string }>('/auth/verify', 'POST', { phone: indiaPhone(phone), code })
+      signedIn(session.token)
     } catch (problem) { setError((problem as Error).message) }
     finally { setBusy(false) }
   }
@@ -39,11 +53,12 @@ function Auth({ signedIn }: { signedIn: (token: string) => void }) {
       <p>{requested ? 'Enter the six-digit code sent to ' + indiaPhone(phone) + '.' : 'Sign in or create an account with your mobile number.'}</p>
       {requested ? <label>Verification code<input value={code} onChange={event => setCode(event.target.value)} autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required autoFocus/></label> :
         <label>Mobile number<span className="phone-input"><span>IN +91</span><input type="tel" autoComplete="tel-national" inputMode="tel" placeholder="98765 43210" value={phone} onChange={event => setPhone(event.target.value)} required/></span></label>}
+      {firebaseEnabled && <div ref={captcha}/>}
       {backendMissing && <p className="error" role="status">Sign-in will be available once the Friends server is connected.</p>}
       {error && <p className="error" role="alert">{error}</p>}
       <button className="primary auth-submit" disabled={busy || backendMissing}>{busy ? 'Please wait…' : requested ? 'Verify and sign in' : 'Send verification code'}<Icon name="arrow"/></button>
       {requested && <div className="actions"><button type="button" disabled={busy} onClick={() => { setRequested(false); setCode(''); setError('') }}>Change number</button><button type="button" disabled={busy} onClick={() => {
-        setError(''); setBusy(true); void browser('/auth/request', 'POST', { phone: indiaPhone(phone) }).catch(error => setError(error.message)).finally(() => setBusy(false))
+        setError(''); setBusy(true); void requestCode().catch(error => setError(error.message)).finally(() => setBusy(false))
       }}>Resend code</button></div>}
     </form></div>
   </main>

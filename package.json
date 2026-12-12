@@ -7,6 +7,7 @@
     "check": "tsc --noEmit"
   },
   "dependencies": {
+    "@firebase/app": "^0.16.8", "@firebase/auth": "^1.13.12",
     "fastify": "^5.6.0", "pg": "^8.16.0", "ioredis": "^5.8.0",
     "socket.io": "^4.8.1", "socket.io-client": "^4.8.1", "@socket.io/redis-adapter": "^8.3.0",
     "livekit-server-sdk": "^2.15.0", "livekit-client": "^2.15.0",

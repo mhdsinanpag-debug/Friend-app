@@ -6,6 +6,8 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 if (file("google-services.json").exists()) apply(plugin = "com.google.gms.google-services")
+val firebasePhoneAuth = providers.gradleProperty("friendsFirebasePhoneAuth").orNull == "true"
+require(!firebasePhoneAuth || file("google-services.json").isFile) { "Firebase phone login requires google-services.json" }
 val apiUrl = providers.gradleProperty("friendsApiUrl").get().trimEnd('/')
 val endpoint = URI(apiUrl)
 require(endpoint.host != null && endpoint.scheme in listOf("http", "https")) { "Provide a valid Friends API URL" }
@@ -19,6 +21,7 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
+        buildConfigField("boolean", "FIREBASE_PHONE_AUTH", firebasePhoneAuth.toString())
         buildConfigField("String", "API_URL", "\"$apiUrl\"")
     }
     buildTypes {
@@ -46,4 +49,5 @@ dependencies {
     implementation("com.android.billingclient:billing-ktx:8.0.0")
     implementation(platform("com.google.firebase:firebase-bom:33.16.0"))
     implementation("com.google.firebase:firebase-messaging")
+    implementation("com.google.firebase:firebase-auth")
 }

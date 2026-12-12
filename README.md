@@ -75,3 +75,11 @@ The test creates synthetic Indian-number accounts, messages, a celebrity, test e
 Deploy this directory using the Dockerfile and Railway configuration. The container listens on Railway's injected `PORT`. Attach a PostgreSQL 16+ service with PostGIS available and a Redis service. Apply `server/schema.sql` using the database owner before the first API deployment. Connect the API service to the internal database and Redis endpoints using `DATABASE_URL` and `REDIS_URL`.
 
 Set `OTP_SECRET`, the MSG91 key and approved template ID, and the managed LiveKit URL and API credentials in the API service's variables. Use the Vercel web origin as `WEB_ORIGINS`. Generate an HTTPS domain on the Railway API service, check `/v1/health`, then set that origin as `VITE_API_ORIGIN` in Vercel and redeploy the web client.
+
+### Firebase Phone Auth
+
+For project `friends-2d164`, enable Phone sign-in and allow SMS to India in Firebase Authentication. Register the web client, add the Vercel hostname to Firebase Auth authorized domains, and set `VITE_FIREBASE_API_KEY` and `VITE_FIREBASE_APP_ID` in the Vercel build. Redeploy after connecting the production API origin.
+
+On the API, set `AUTH_PROVIDER=firebase` and `FIREBASE_PROJECT_ID=friends-2d164`. Give its Google service account access to verify Firebase users and configure Application Default Credentials. The API exchanges a recently verified Firebase phone ID token for its existing Friends session. Accounts are matched to their verified mobile numbers.
+
+Register Android package `com.friends.app` and its release SHA-1/SHA-256 fingerprints with Firebase. Supply that app's `google-services.json` locally and build with `-PfriendsFirebasePhoneAuth=true`. Cloud Run deployments still need PostGIS, Redis, LiveKit and the applicable payment provider settings.

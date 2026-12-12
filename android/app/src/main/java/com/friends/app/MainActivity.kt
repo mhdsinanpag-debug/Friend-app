@@ -23,6 +23,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
+import com.google.firebase.FirebaseException
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.PhoneAuthCredential
+import com.google.firebase.auth.PhoneAuthOptions
+import com.google.firebase.auth.PhoneAuthProvider
 import io.socket.client.IO
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -73,11 +78,29 @@ internal typealias Run = (suspend () -> Unit) -> Unit
 @Composable private fun Login(done: (String) -> Unit) {
     val scope = rememberCoroutineScope()
     val api = remember { Api() }
+    val activity = LocalContext.current as Activity
+    val firebase = remember { if (BuildConfig.FIREBASE_PHONE_AUTH) FirebaseAuth.getInstance() else null }
+    var verificationId by remember { mutableStateOf<String?>(null) }
     var number by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
     var sent by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
+    fun acceptCredential(credential: PhoneAuthCredential) {
+        val auth = requireNotNull(firebase)
+        busy = true
+        auth.signInWithCredential(credential).addOnSuccessListener { result ->
+            val account = result.user
+            if (account == null) { busy = false; error = "Could not verify this number"; return@addOnSuccessListener }
+            account.getIdToken(false).addOnSuccessListener { id ->
+                scope.launch {
+                    try { done(api.call("/auth/firebase", payload = obj("idToken" to requireNotNull(id.token))).getString("token")) }
+                    catch (problem: Exception) { if (problem is CancellationException) throw problem; error = problem.message.orEmpty() }
+                    finally { busy = false; auth.signOut() }
+                }
+            }.addOnFailureListener { busy = false; auth.signOut(); error = "Could not verify this number" }
+        }.addOnFailureListener { busy = false; error = "Incorrect or expired code" }
+    }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(13.dp)) {
         Spacer(Modifier.height(45.dp))
         Text("Friends", style = MaterialTheme.typography.displayMedium, color = MaterialTheme.colorScheme.primary)
@@ -86,7 +109,34 @@ internal typealias Run = (suspend () -> Unit) -> Unit
         if (sent) Field("Six-digit verification code", code, { code = it.take(6) }, KeyboardType.Number)
         else Field("Mobile number", number, { number = it }, KeyboardType.Phone)
         Button(enabled = !busy && if (sent) code.length == 6 else number.isNotBlank(), onClick = {
-            scope.launch {
+            if (firebase != null) {
+                error = ""
+                if (sent) {
+                    verificationId?.let { acceptCredential(PhoneAuthProvider.getCredential(it, code)) }
+                } else {
+                    busy = true
+                    try {
+                        val mobile = mobileNumber(number)
+                        require(Regex("""\+91[6-9]\d{9}""").matches(mobile)) { "Enter a valid Indian mobile number" }
+                        PhoneAuthProvider.verifyPhoneNumber(
+                            PhoneAuthOptions.newBuilder(firebase)
+                                .setPhoneNumber(mobile)
+                                .setTimeout(60L, java.util.concurrent.TimeUnit.SECONDS)
+                                .setActivity(activity)
+                                .setCallbacks(object : PhoneAuthProvider.OnVerificationStateChangedCallbacks() {
+                                    override fun onVerificationCompleted(credential: PhoneAuthCredential) = acceptCredential(credential)
+                                    override fun onVerificationFailed(problem: FirebaseException) {
+                                        busy = false
+                                        error = problem.localizedMessage ?: "SMS verification unavailable"
+                                    }
+                                    override fun onCodeSent(id: String, token: PhoneAuthProvider.ForceResendingToken) {
+                                        verificationId = id; busy = false; sent = true
+                                    }
+                                }).build()
+                        )
+                    } catch (problem: Exception) { busy = false; error = problem.message.orEmpty() }
+                }
+            } else scope.launch {
                 busy = true; error = ""
                 try {
                     if (sent) done(api.call("/auth/verify", payload = obj("phone" to mobileNumber(number), "code" to code)).getString("token"))
