@@ -69,3 +69,9 @@ node --env-file=.env tests/integration.mjs
 ```
 
 The test creates synthetic Indian-number accounts, messages, a celebrity, test entitlements and events. It checks friend discovery privacy, chat delivery, call and event room grants, blocking, booking races, nearby search and RSVP capacity. Device acceptance also requires one physical Android phone and one browser, testing camera and microphone denial, push delivery, media exchange, disconnection and reconnection.
+
+### Deploy the API to Railway
+
+Deploy this directory using the Dockerfile and Railway configuration. The container listens on Railway's injected `PORT`. Attach a PostgreSQL 16+ service with PostGIS available and a Redis service. Apply `server/schema.sql` using the database owner before the first API deployment. Connect the API service to the internal database and Redis endpoints using `DATABASE_URL` and `REDIS_URL`.
+
+Set `OTP_SECRET`, the MSG91 key and approved template ID, and the managed LiveKit URL and API credentials in the API service's variables. Use the Vercel web origin as `WEB_ORIGINS`. Generate an HTTPS domain on the Railway API service, check `/v1/health`, then set that origin as `VITE_API_ORIGIN` in Vercel and redeploy the web client.
