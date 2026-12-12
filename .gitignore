@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.env
+.gradle/
+**/build/
+android/local.properties
+android/app/google-services.json
+*.jks
+
+.vercel/

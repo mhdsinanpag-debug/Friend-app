@@ -1,0 +1,20 @@
+services:
+  db:
+    image: postgis/postgis:16-3.5-alpine
+    environment:
+      POSTGRES_DB: friends
+      POSTGRES_USER: friends
+      POSTGRES_PASSWORD: friends_local
+    ports: ["127.0.0.1:5432:5432"]
+    volumes:
+      - friends-db:/var/lib/postgresql/data
+      - ./server/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+  redis:
+    image: redis:7-alpine
+    ports: ["127.0.0.1:6379:6379"]
+  livekit:
+    image: livekit/livekit-server:v1.9.0
+    command: ["--dev", "--bind", "0.0.0.0", "--node-ip", "${LIVEKIT_NODE_IP:-127.0.0.1}"]
+    ports: ["7880:7880", "7881:7881", "7882:7882/udp"]
+volumes:
+  friends-db:
