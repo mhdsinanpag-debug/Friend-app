@@ -24,7 +24,10 @@ app.options('/v1/*', async (req, reply) => {
   return reply.code(204).send()
 })
 export const db = new pg.Pool({ connectionString: process.env.DATABASE_URL })
-export const redis = new Redis(process.env.REDIS_URL ?? 'redis://127.0.0.1:6379')
+const redisHost = process.env.REDIS_HOST
+const redisPort = process.env.REDIS_PORT ?? '6379'
+const redisUrl = process.env.REDIS_URL ?? (redisHost ? `redis://${redisHost}:${redisPort}` : 'redis://127.0.0.1:6379')
+export const redis = new Redis(redisUrl)
 const pub = redis.duplicate()
 const sub = redis.duplicate()
 for (const connection of [redis, pub, sub]) {

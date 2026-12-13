@@ -83,3 +83,11 @@ For project `friends-2d164`, enable Phone sign-in and allow SMS to India in Fire
 On the API, set `AUTH_PROVIDER=firebase` and `FIREBASE_PROJECT_ID=friends-2d164`. Give its Google service account access to verify Firebase users and configure Application Default Credentials. The API exchanges a recently verified Firebase phone ID token for its existing Friends session. Accounts are matched to their verified mobile numbers.
 
 Register Android package `com.friends.app` and its release SHA-1/SHA-256 fingerprints with Firebase. Supply that app's `google-services.json` locally and build with `-PfriendsFirebasePhoneAuth=true`. Cloud Run deployments still need PostGIS, Redis, LiveKit and the applicable payment provider settings.
+
+### Deploy the API to Render
+
+Connect this repository to Render and create a Blueprint from `render.yaml`. It defines a Singapore web service, private Postgres and private Key Value. The API initializes the database schema on startup under a PostgreSQL advisory lock. Use an empty or existing Friends database with PostGIS available.
+
+Add Firebase application credentials as a Render secret file named `google-application-credentials.json` and supply the managed LiveKit values. After the API passes `/v1/health`, connect its HTTPS origin to the Vercel client. Before live SMS use, confirm Firebase SMS billing and test phone sign-in.
+
+Render Free Postgres expires 30 days after creation. Use the free stack for short-lived evaluation.
