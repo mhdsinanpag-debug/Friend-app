@@ -14,11 +14,18 @@ const ready = setPersistence(auth, inMemoryPersistence)
 export async function sendCode(number: string, container: HTMLElement) {
   if (!/^\+91[6-9]\d{9}$/.test(number)) throw new Error('Enter a valid Indian mobile number')
   await ready
-  const verifier = new RecaptchaVerifier(auth, container, { size: 'invisible' })
+  // Google retains the render state on the widget element after Firebase clears it.
+  const widget = container.ownerDocument.createElement('div')
+  container.appendChild(widget)
   try {
-    return await signInWithPhoneNumber(auth, number, verifier)
+    const verifier = new RecaptchaVerifier(auth, widget, { size: 'invisible' })
+    try {
+      return await signInWithPhoneNumber(auth, number, verifier)
+    } finally {
+      verifier.clear()
+    }
   } finally {
-    verifier.clear()
+    widget.remove()
   }
 }
 
